@@ -1495,10 +1495,8 @@ function setEntryContext(context){
   $('entryHelpTitle').textContent={transaction:'Satış ve alış',returns:'İade işlemleri',payment:'Cari hareketleri',stock:'Stok hareketleri',opening:'Eski bakiye nasıl girilir?'}[context];
   $('entryHelp').textContent='';
 }
-let activeHistoryView = 'all';
 const historyPanels={all:['historyViewAll','historyTabAll'],payments:['historyViewPayments','historyTabPayments'],documents:['historyViewDocs','historyTabDocs']};
 function historyView(view){
-  activeHistoryView=view;
   if(view==='documents')resetDocumentMenu();
   Object.entries(historyPanels).forEach(([key,[panel,tab]])=>{
     $(panel).hidden=key!==view;
@@ -3484,11 +3482,6 @@ function setupModuleNavigation(){
     if(page==='parties'){panels.movements=operationalPanel('partyMovements');content.appendChild(panels.movements);$('partyMovementStart').value=reportPresetStart('month',today());$('partyMovementEnd').value=today();syncPeriodSelection('partyMovement');}
     if(page==='products'){$('stockCountHost').appendChild(operationalPanel('count'));for(const key of ['movements','prices']){const panel=operationalPanel(key);content.appendChild(panel);panels[key]=panel;}}
     if(page==='transactions'){panels.list=operationalPanel('general');content.appendChild(panels.list);$('generalStart').value=reportPresetStart('last30Days',today());$('generalEnd').value=today();syncPeriodSelection('general');}
-    if(page==='reports'){
-      const groups={overview:[$('reportOverview')],recent:[$('reportRecent')],totals:[$('reportMetrics')],products:[$('reportProducts').closest('.card')],methods:[$('reportMethods').closest('.card')],parties:[$('reportParties').closest('.card')]};
-      for(const [key,nodes] of Object.entries(groups)){const panel=document.createElement('div');nodes.forEach(el=>panel.appendChild(el));content.appendChild(panel);panels[key]=panel;}
-    }
-    if(page==='history')content.querySelector('.toolbar')?.setAttribute('hidden','');
     moduleViews.set(page,{menu,content,trail,actions,panels,items,periodControls,headingEl,originalTitle});
   }
 }
@@ -3540,7 +3533,6 @@ function openModule(page,key,{urlMode='push',movementScope='',movementProduct=''
   if(page==='parties'&&key==='movements')renderPartyMovements();
   if(page==='notes'&&key==='list')renderNotes();
   if(page==='transactions'&&key==='list'){if(movementParty){fillSelect('generalParty',state.parties,'Tüm cariler');$('generalParty').value=movementParty;for(const id of ['generalScope','generalKind','generalProduct','generalCurrency','generalMethod','generalStart','generalEnd'])$(id).value='';}if(movementMethod)$('generalMethod').value=movementMethod;if(movementScope)$('generalScope').value=movementScope;if(movementProduct){fillSelect('generalProduct',state.products,'Tüm ürünler');$('generalProduct').value=movementProduct;}renderGeneralMovements();}
-  if(page==='history'){historyView(key);if(key==='general'){if(movementScope)$('generalScope').value=movementScope;if(movementProduct){fillSelect('generalProduct',state.products,'Tüm ürünler');$('generalProduct').value=movementProduct;}renderGeneralMovements();}if(key==='all')renderHistory();if(key==='payments')renderPayments();}
   if(entryKind){
     transactionView(entryContextForPage);
     if($('txKind').value!==key){$('txKind').value=key;kindChanged();}
