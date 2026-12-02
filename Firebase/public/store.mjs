@@ -38,11 +38,11 @@ export function createStore(api,db,domain,security=null) {
         line[key]=value;
       }
     }
-    raw={...raw,FirmaSurumleri:raw.FirmaSurumleri||[],UrunHareketleri:migratedLines};
+    raw={...raw,FirmaSurumleri:raw.FirmaSurumleri||[],CariAcilisGruplari:raw.CariAcilisGruplari||[],UrunHareketleri:migratedLines};
     const result=domain.blank();
     for(const [table,fields] of Object.entries(domain.headers)){
       if(!Array.isArray(raw[table]))throw new Error('Eksik tablo: '+table);
-      result[table]=raw[table].map((row,i)=>Object.assign(Object.fromEntries(fields.map(key=>[key,row[key]??(key==='firmaGecmisi'?[]:key==='arsivlendiMi'?false:key==='ondalikliMi'?domain.unitFractionsDefault(row.ad):'')])),{_row:Number.isInteger(row._row)&&row._row>=2?row._row:i+2}));
+      result[table]=raw[table].map((row,i)=>Object.assign(Object.fromEntries(fields.map(key=>[key,row[key]??((key==='firmaGecmisi'||key==='degisiklikler')?[]:key==='arsivlendiMi'?false:key==='ondalikliMi'?domain.unitFractionsDefault(row.ad):'')])),{_row:Number.isInteger(row._row)&&row._row>=2?row._row:i+2}));
       if(new Set(result[table].map(r=>r._row)).size!==result[table].length)throw new Error(table+': satır sırası yinelenmiş.');
     }
     // Old backups may use a separate UUID; product code is the canonical identity.

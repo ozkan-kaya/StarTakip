@@ -15,7 +15,8 @@ const HEADERS = {
   Kullanicilar: ['id','eposta'],
   Islemler: ['id','tarih','tur','cariId','aciklama','olusturanId','olusturmaZamani','paraBirimi','islemNo','fisGrupId','firmaSurumu','firmaGecmisi','islemSaati'],
   UrunHareketleri: ['id','islemId','sira','urunId','adet','birimFiyat','sayimOncekiMiktar','sayilanMiktar'],
-  CariAcilislari: ['islemId','tutar'],
+  CariAcilislari: ['islemId','tutar','degisiklikler'],
+  CariAcilisGruplari: ['cariId','TRY','USD'],
   Odemeler: ['islemId','yontem','tutar','urunIslemId'],
   OdemeBelgeleri: ['islemId','belgeNo','vade'],
   IslemIptalleri: ['islemId','neden','kullaniciId','zaman'],
@@ -206,7 +207,11 @@ function projectModel_(db) {
       x.urunIslemId=payment.urunIslemId||'';x.odemeYontemi=payment.yontem;x.tutar=number_(payment.tutar,'Tutar');
       if (!x.tutar) throw new Error('Tutar sıfır olamaz.');
     }
-    if (opening) {x.tutar=number_(opening.tutar,'Tutar',true);if (!x.tutar) throw new Error('Tutar sıfır olamaz.');}
+    if (opening) {
+      x.tutar=number_(opening.tutar,'Tutar',true);
+      if(!x.tutar)throw new Error('Tutar sıfır olamaz.');
+      if(opening.degisiklikler?.length)x.acilisDegisiklikleri=opening.degisiklikler;
+    }
     if (!!doc!==['CEK','SENET'].includes(x.odemeYontemi)) throw new Error('Veri bütünlüğü: çek/senet alt kaydı eksik veya ödeme yöntemiyle uyumsuz.');
     if (doc) {
       x.belgeNo=text_(doc.belgeNo,80);x.vade=date_(doc.vade,true);
@@ -307,13 +312,56 @@ function saveUnit(input,token){return withSessionLock_(token,email=>{
   const row={id,ad:name,ondalikliMi:input.ondalikliMi};if(old)db.Birimler[db.Birimler.indexOf(old)]=row;else db.Birimler.push(row);
   for(let i=changes.length-1;i>=0;i--)if(changes[i].name==='Birimler'&&changes[i].obj.id===id)changes.splice(i,1);changes.push({name:'Birimler',obj:row});projectModel_(db);commit_(changes);return {id};
 });}
+function activeOpenings_(snapshot,partyId){
+  return snapshot.transactions.filter(row=>row.tur==='CARI_DEVIR'&&row.cariId===partyId&&row.durum==='AKTIF');
+}
+function stageOpeningGroup_(changes,partyId,rows){
+  const group={cariId:partyId,TRY:'',USD:''};
+  for(const row of rows)group[row.paraBirimi]=row.id;
+  changes.push({name:'CariAcilisGruplari',obj:group});
+}
+function savePartyOpenings_(input,db,snapshot,changes,partyId,email){
+  const openings=input.acilislar??(input.acilis?[input.acilis]:[]),edits=input.acilisDuzenlemeleri??[];
+  if(!Array.isArray(openings)||!Array.isArray(edits)||openings.length>2||edits.length>2)throw new Error('Açılış bakiyesi bilgileri geçersiz.');
+  if(!openings.length&&!edits.length)return;
+  if(input.type!=='party')throw new Error('Açılış bakiyesi yalnızca cari kartında girilebilir.');
+  const active=activeOpenings_(snapshot,partyId);
+  if(openings.length){
+    const rows=openings.map(row=>({id:id_(row.id),tarih:date_(row.tarih),paraBirimi:currency_(row.paraBirimi),tutar:number_(row.tutar,'Açılış bakiyesi',true)}));
+    if(rows.some(row=>!row.tutar))throw new Error('Açılış bakiyesi sıfır olamaz.');
+    if(edits.length||new Set(rows.map(row=>row.paraBirimi)).size!==rows.length||new Set(rows.map(row=>row.tarih)).size!==1||new Set(rows.map(row=>row.id)).size!==rows.length)throw new Error('Açılışta her para birimi bir kez ve aynı tarihte girilebilir.');
+    if(active.length){
+      const repeated=rows.length===active.length&&rows.every(row=>active.some(item=>item.id===row.id&&item.paraBirimi===row.paraBirimi&&item.tarih===row.tarih&&item.tutar===row.tutar));
+      if(!repeated)throw new Error('Bu cari için açılış bakiyesi zaten kayıtlı.');
+      return;
+    }
+    for(const {tutar,...row} of rows){
+      if(snapshot.transactions.some(item=>item.id===row.id))throw new Error('Açılış kaydı değişmiş. Cari ekstresini kontrol edin.');
+      appendTransaction_(db,changes,{...row,tur:'CARI_DEVIR',cariId:partyId,aciklama:'',...creationMetadata_(db,changes,email)});
+      stageInsert_(db,changes,'CariAcilislari',{islemId:row.id,tutar,degisiklikler:[]});
+    }
+    stageOpeningGroup_(changes,partyId,rows);
+    return;
+  }
+  if(new Set(edits.map(row=>row.id)).size!==edits.length)throw new Error('Açılış kaydı birden fazla değiştirilemez.');
+  for(const edit of edits){
+    const id=id_(edit.id),current=active.find(row=>row.id===id),tutar=number_(edit.tutar,'Açılış bakiyesi',true);
+    if(!tutar)throw new Error('Açılış bakiyesi sıfır olamaz.');
+    if(!current)throw new Error('Açılış kaydı değişmiş. Cari kartını yeniden açın.');
+    if(current.tutar===tutar)continue;
+    const history=current.acilisDegisiklikleri||[];
+    if(edit.beklenenDegisiklik!==history.length||edit.beklenenTutar!==current.tutar)throw new Error('Açılış kaydı başka bir cihazda değişmiş. Cari kartını yeniden açın.');
+    const change={oncekiTutar:current.tutar,yeniTutar:tutar,zaman:new Date().toISOString(),degistiren:email};
+    changes.push({name:'CariAcilislari',obj:{islemId:id,tutar,degisiklikler:[...history,change]}});
+  }
+}
 function saveMaster(input,token) {
   return withSessionLock_(token,email=>{
     const name=masterTable_(input);
     const db=model_(),s=projectModel_(db),id=name==='Urunler'?productId_(input.id):id_(input.id),records=db[name],old=records.find(r=>r.id===id),changes=[];
     ensureDefaultUnits_(db,changes);
     const o={id:id,ad:text_(input.ad,120),arsivlendiMi:old?.arsivlendiMi===true,arsivlenmeZamani:old?.arsivlenmeZamani||'',arsivleyenId:old?.arsivleyenId||''};
-    if(o.arsivlendiMi&&(input.acilis||input.acilislar?.length||input.baslangicStogu))throw new Error('Arşivlenen karta yeni hareket eklenemez. Önce kartı geri açın.');if (!o.ad) throw new Error('Ad zorunlu.');
+    if(o.arsivlendiMi&&(input.acilis||input.acilislar?.length||input.acilisDuzenlemeleri?.length||input.baslangicStogu))throw new Error('Arşivlenen karta yeni hareket eklenemez. Önce kartı geri açın.');if (!o.ad) throw new Error('Ad zorunlu.');
     if (name==='Urunler') {
       if(input.yeni&&old)throw new Error('Ürün kodu başka bir kayıtta kullanılmış. Yeni ürün kodunu güncelleyip tekrar kaydedin.');
       if(input.yeni&&id!==nextProductCode_(db.Urunler))throw new Error('Ürün kodu sırası değişti. Yeni ürün kodunu güncelleyip tekrar kaydedin.');
@@ -353,21 +401,7 @@ function saveMaster(input,token) {
         const view=projectModel_(db);checkStock_(view.transactions,view.products);
       }
     }
-    const openings=input.acilislar??(input.acilis?[input.acilis]:[]);
-    if(!Array.isArray(openings)||openings.length>2||new Set(openings.map(a=>a.paraBirimi||'TRY')).size!==openings.length||new Set(openings.map(a=>a.id)).size!==openings.length)throw new Error('Açılışta her para birimi yalnız bir kez girilebilir.');
-    for(const opening of openings){
-      if(input.type!=='party')throw new Error('Açılış bakiyesi yalnızca cari kartında girilebilir.');
-      const a=opening,openingId=id_(a.id),amount=number_(a.tutar,'Açılış bakiyesi',true),date=date_(a.tarih),currency=currency_(a.paraBirimi);
-      if(!amount)throw new Error('Açılış bakiyesi sıfır olamaz.');
-      const existing=s.transactions.find(t=>t.id===openingId);
-      if(existing){
-        if(existing.tur!=='CARI_DEVIR'||existing.cariId!==id||existing.tutar!==amount||existing.paraBirimi!==currency||existing.tarih!==date||existing.durum!=='AKTIF')throw new Error('Açılış kaydı değişmiş. Cari ekstresini kontrol edin.');
-      }else{
-        if(s.transactions.some(t=>t.tur==='CARI_DEVIR'&&t.cariId===id&&t.paraBirimi===currency&&t.durum==='AKTIF'))throw new Error('Bu cari için açılış bakiyesi zaten kayıtlı.');
-        const transaction={id:openingId,tarih:date,paraBirimi:currency,tur:'CARI_DEVIR',cariId:id,aciklama:'',...creationMetadata_(db,changes,email)};
-        appendTransaction_(db,changes,transaction);changes.push({name:'CariAcilislari',obj:{islemId:openingId,tutar:amount}});
-      }
-    }
+    savePartyOpenings_(input,db,s,changes,id,email);
     commit_(changes);return {id:id};
   });
 }
@@ -447,7 +481,13 @@ function postTransaction(input,token) {
         stageInsert_(db,changes,'UrunHareketleri',item);
       });
     } else if(input.kalemler!==undefined&&(!Array.isArray(input.kalemler)||input.kalemler.length))throw new Error('Bu işlem türünde ürün satırı bulunamaz.');
-    if (input.tur==='CARI_DEVIR') {const r={islemId:id,tutar:number_(input.tutar,'Tutar',true)};db.CariAcilislari.push(r);changes.push({name:'CariAcilislari',obj:r});}
+    if(input.tur==='CARI_DEVIR'){
+      if(activeOpenings_(s,o.cariId).length)throw new Error('Bu cari için açılış bakiyesi zaten kayıtlı.');
+      const tutar=number_(input.tutar,'Tutar',true);
+      if(!tutar)throw new Error('Açılış bakiyesi sıfır olamaz.');
+      stageInsert_(db,changes,'CariAcilislari',{islemId:id,tutar,degisiklikler:[]});
+      stageOpeningGroup_(changes,o.cariId,[o]);
+    }
     if (['TAHSILAT','ODEME'].includes(input.tur)) appendPayment_(db,changes,o,input,'',s.transactions);
     appendTransaction_(db,changes,o);
     if(input.odemeYapildi!==undefined&&typeof input.odemeYapildi!=='boolean')throw new Error('Ödeme seçimi geçersiz.');
@@ -524,7 +564,7 @@ return {unitFractionsDefault,headers:HEADERS,blank:blankModel_,bootstrap:()=>app
  validate(raw){const view=projectModel_(raw);checkStock_(view.transactions,view.products);return view;},
  views(raw){const view=this.validate(raw);return Object.assign({companyVersions:companyVersions(raw.FirmaSurumleri||[])},moduleStateFromModel_(view,'ledger'),moduleStateFromModel_(view,'notes'));},
  execute(action,input,raw){
-   database=copy({...raw,FirmaSurumleri:raw.FirmaSurumleri||[]});
+   database=copy({...raw,FirmaSurumleri:raw.FirmaSurumleri||[],CariAcilisGruplari:raw.CariAcilisGruplari||[]});
    const before=new Set(database.Islemler.map(row=>row.id));let result;
    if(action==='saveCompanyVersion'){
      database.FirmaSurumleri=appendCompanyVersion(database.FirmaSurumleri,input,actorEmail());

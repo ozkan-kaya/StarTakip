@@ -169,14 +169,65 @@ service cloud.firestore {
         && validCompanyAdvance();
       allow delete: if false;
     }
+    function openingRegistered(partyId, currency, id) {
+      let group = getAfter(/databases/$(database)/documents/tables/CariAcilisGruplari/rows/$(partyId)).data;
+      return currency in ['TRY','USD'] && group.get(currency,'') == id;
+    }
+    function validOpeningSlot(partyId, currency, id) {
+      let entry = getAfter(/databases/$(database)/documents/tables/Islemler/rows/$(id)).data;
+      return entry.cariId == partyId && entry.paraBirimi == currency && entry.tur == 'CARI_DEVIR';
+    }
+    function validOpeningGroup(partyId) {
+      let group = request.resource.data;
+      return group.keys().hasOnly(['cariId','TRY','USD','_row']) && group.cariId == partyId
+        && group.TRY is string && group.USD is string && (group.TRY != '' || group.USD != '')
+        && (group.TRY == '' || validOpeningSlot(partyId,'TRY',group.TRY))
+        && (group.USD == '' || validOpeningSlot(partyId,'USD',group.USD));
+    }
+    function openingCancelled(id) {
+      return id == '' || exists(/databases/$(database)/documents/tables/IslemIptalleri/rows/$(id));
+    }
+    function validOpeningCreate(id) {
+      let entry = getAfter(/databases/$(database)/documents/tables/Islemler/rows/$(id)).data;
+      let row = request.resource.data;
+      return row.islemId == id && row.tutar is number && row.tutar != 0
+        && row.get('degisiklikler',[]) == [] && entry.tur == 'CARI_DEVIR'
+        && !existsAfter(/databases/$(database)/documents/tables/IslemIptalleri/rows/$(id))
+        && openingRegistered(entry.cariId,entry.paraBirimi,id);
+    }
+    function validOpeningEdit(id) {
+      let previous = resource.data.get('degisiklikler',[]);
+      let next = request.resource.data.degisiklikler;
+      let change = next[next.size()-1];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tutar','degisiklikler'])
+        && !existsAfter(/databases/$(database)/documents/tables/IslemIptalleri/rows/$(id))
+        && request.resource.data.tutar is number && request.resource.data.tutar != 0
+        && request.resource.data.tutar != resource.data.tutar
+        && next.size() == previous.size()+1 && next.toSet().hasAll(previous)
+        && change.keys().hasOnly(['oncekiTutar','yeniTutar','zaman','degistiren'])
+        && change.oncekiTutar == resource.data.tutar && change.yeniTutar == request.resource.data.tutar
+        && change.zaman is string && change.degistiren == request.auth.token.email;
+    }
+    match /tables/CariAcilisGruplari/rows/{partyId} {
+      allow create: if owner() && advanced() && pinGate('create') && validOpeningGroup(partyId);
+      allow update: if owner() && advanced() && pinGate('create') && pinGate('edit')
+        && openingCancelled(resource.data.TRY) && openingCancelled(resource.data.USD) && validOpeningGroup(partyId);
+    }
     match /tables/{tableName}/rows/{id} {
       allow read: if owner();
       allow create: if owner() && advanced() && tableName in
         ['Birimler','Urunler','Cariler','Kullanicilar','Islemler','UrunHareketleri','CariAcilislari','Odemeler','OdemeBelgeleri','IslemIptalleri','Notlar']
-        && (tableName == 'Kullanicilar' || pinGate(tableName == 'IslemIptalleri' ? 'remove' : 'create'));
+        && (tableName == 'Kullanicilar' || pinGate(tableName == 'IslemIptalleri' ? 'remove' : 'create'))
+        && (tableName != 'CariAcilislari' || validOpeningCreate(id))
+        && (tableName != 'Islemler' || request.resource.data.tur != 'CARI_DEVIR'
+          || (openingRegistered(request.resource.data.cariId,request.resource.data.paraBirimi,id)
+            && existsAfter(/databases/$(database)/documents/tables/CariAcilislari/rows/$(id))));
       allow update: if owner() && advanced() && tableName in
         ['Birimler','Urunler','Cariler','Kullanicilar','Islemler','UrunHareketleri','CariAcilislari','Odemeler','OdemeBelgeleri','IslemIptalleri','Notlar']
-        && pinGate((tableName in ['Urunler','Cariler'] && resource.data.get('arsivlendiMi',false) != request.resource.data.get('arsivlendiMi',false)) || tableName == 'IslemIptalleri' ? 'remove' : 'edit');
+        && pinGate((tableName in ['Urunler','Cariler'] && resource.data.get('arsivlendiMi',false) != request.resource.data.get('arsivlendiMi',false)) || tableName == 'IslemIptalleri' ? 'remove' : 'edit')
+        && (tableName != 'CariAcilislari' || validOpeningEdit(id))
+        && (tableName != 'Islemler' || (resource.data.tur != 'CARI_DEVIR' && request.resource.data.tur != 'CARI_DEVIR')
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','tur','cariId','paraBirimi','tarih','olusturmaZamani','olusturanId']));
       allow delete: if owner() && advanced() && tableName in ['Urunler','Cariler'] && pinGate('remove');
     }
     match /views/{scope}/rows/{id} {
