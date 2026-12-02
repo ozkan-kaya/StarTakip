@@ -1,6 +1,6 @@
 # StarTakip
 
-Cari, stok ve işlem takip uygulaması — **v1.3.24**.
+Cari, stok ve işlem takip uygulaması — **v1.3.30**.
 Firebase Authentication, Cloud Firestore ve Firebase Hosting kullanır.
 
 ## Dosyalar
@@ -28,6 +28,16 @@ Firebase Authentication, Cloud Firestore ve Firebase Hosting kullanır.
 - `.env` kullanmak tarayıcıya gönderilen ayarları gizlemez; veri erişimini Authentication ve sunucu kuralları korur.
 
 ## Sürüm kontrolü
+
+`v1.3.30` eski Hareketler ekranlarını İşlem Geçmişi’nde birleştirir, Son 90 gün filtresini ekler ve fişteki boş eski bakiyeyi 0,00 olarak gösterir.
+
+`v1.3.29` erişilemeyen alış/satış listesini ve kullanılmayan arayüz kodunu kaldırır.
+
+`v1.3.28` İşlem Geçmişi’ne Son 30 gün, Son 3 ay ve Tüm dönem filtrelerini getirir.
+
+`v1.3.26` cari bakiye gösterilirken tablonun yatay kaydırma konumunu korur.
+
+`v1.3.25` TL ve USD açılış bakiyelerinin ayrı ayrı düzenlenmesini ve onayla kaldırılmasını sağlar.
 
 `v1.3.24` cari açılış bakiyelerini ilk kayıt zamanı korunarak düzenlenebilir kılar ve aynı cari için ikinci aktif açılışı engeller.
 

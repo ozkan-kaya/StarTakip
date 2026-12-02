@@ -187,6 +187,9 @@ service cloud.firestore {
     function openingCancelled(id) {
       return id == '' || exists(/databases/$(database)/documents/tables/IslemIptalleri/rows/$(id));
     }
+    function openingSlotPreserved(previous, next) {
+      return previous == next || openingCancelled(previous);
+    }
     function validOpeningCreate(id) {
       let entry = getAfter(/databases/$(database)/documents/tables/Islemler/rows/$(id)).data;
       let row = request.resource.data;
@@ -211,7 +214,8 @@ service cloud.firestore {
     match /tables/CariAcilisGruplari/rows/{partyId} {
       allow create: if owner() && advanced() && pinGate('create') && validOpeningGroup(partyId);
       allow update: if owner() && advanced() && pinGate('create') && pinGate('edit')
-        && openingCancelled(resource.data.TRY) && openingCancelled(resource.data.USD) && validOpeningGroup(partyId);
+        && openingSlotPreserved(resource.data.TRY,request.resource.data.TRY)
+        && openingSlotPreserved(resource.data.USD,request.resource.data.USD) && validOpeningGroup(partyId);
     }
     match /tables/{tableName}/rows/{id} {
       allow read: if owner();
