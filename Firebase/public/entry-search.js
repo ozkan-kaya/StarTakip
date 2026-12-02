@@ -11,8 +11,7 @@
 .entry-search-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .entry-search-trigger::after{content:'⌄';color:var(--muted);flex:none}
 .entry-search-panel{position:fixed;inset:auto;margin:0;padding:10px;border:1px solid var(--line-strong);border-radius:var(--radius-panel);background:var(--surface);color:var(--text);box-shadow:0 12px 36px #173c3526;max-width:calc(100vw - 24px);z-index:1000}
-.entry-search-panel:not(:popover-open){display:none}
-.entry-search-panel[data-fallback-open]{display:block}
+.entry-search-panel[hidden]{display:none!important}
 .entry-search-panel input{margin:0 0 8px;font-size:16px}
 .entry-search-results{overflow:auto;max-height:220px;overscroll-behavior:contain}
 .entry-search-option{padding:10px 12px;border-radius:10px;cursor:pointer;font-size:14px;overflow-wrap:anywhere}
@@ -24,8 +23,11 @@
   function close(restore = false) {
     if (!opened) return;
     const entry = opened; opened = null;
-    if (entry.panel.matches(':popover-open')) entry.panel.hidePopover();
-    entry.panel.removeAttribute('data-fallback-open');
+    entry.panel.hidden = true;
+    if (entry.panel.isConnected && entry.panel.hasAttribute('popover')) {
+      try { entry.panel.hidePopover(); }
+      catch { entry.panel.removeAttribute('popover'); }
+    }
     entry.trigger.setAttribute('aria-expanded', 'false');
     if (restore && entry.trigger.isConnected) entry.trigger.focus({preventScroll:true});
   }
@@ -39,7 +41,7 @@
     entry.results.style.maxHeight = Math.max(60, height - 68) + 'px';
   }
   function choose(entry, option) {
-    if (entry.select.disabled || option.disabled) return;
+    if (opened !== entry || entry.select.disabled || option.disabled) return;
     entry.select.value = option.value;
     syncEntry(entry); close(true);
     entry.select.dispatchEvent(new Event('input', {bubbles:true}));
@@ -72,7 +74,12 @@
     if (entry.select.disabled) return;
     close();opened=entry;entry.search.value=text;filter(entry);position(entry);
     entry.trigger.setAttribute('aria-expanded','true');
-    if (entry.panel.showPopover) entry.panel.showPopover();else entry.panel.setAttribute('data-fallback-open','');
+    entry.panel.hidden = false;
+    if (typeof entry.panel.showPopover === 'function' && typeof entry.panel.hidePopover === 'function') {
+      entry.panel.setAttribute('popover','manual');
+      try { entry.panel.showPopover(); }
+      catch { entry.panel.removeAttribute('popover'); }
+    }
     position(entry);
     entry.search.focus({preventScroll:true});
   }
@@ -89,7 +96,7 @@
     const label=document.querySelector('label[for="'+select.id+'"]');
     if(label){label.id ||= select.id+'-label';trigger.setAttribute('aria-labelledby',label.id+' '+select.id+'-caption');}
     const caption=document.createElement('span');caption.id=select.id+'-caption';trigger.append(caption);
-    const panel=document.createElement('div');panel.className='entry-search-panel';panel.setAttribute('popover','manual');
+    const panel=document.createElement('div');panel.className='entry-search-panel';panel.hidden=true;
     const search=document.createElement('input');search.type='search';search.autocomplete='off';search.placeholder=select.id==='txParty'?'Cari ara…':'Ürün adı veya kodu ara…';search.setAttribute('aria-label',search.placeholder);search.setAttribute('role','combobox');search.setAttribute('aria-expanded','true');search.setAttribute('aria-autocomplete','list');
     const results=document.createElement('div');results.className='entry-search-results';results.id=select.id+'-results';results.setAttribute('role','listbox');results.setAttribute('aria-label',select.id==='txParty'?'Cariler':'Ürünler');search.setAttribute('aria-controls',results.id);trigger.setAttribute('aria-controls',results.id);
     panel.append(search,results);root.append(trigger,panel);
