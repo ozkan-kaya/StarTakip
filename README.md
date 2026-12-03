@@ -31,7 +31,6 @@ Firebase Authentication, Cloud Firestore ve Firebase Hosting kullanır.
 
 `v1.3.34` kararlı canlı sürümdür: tüm listelerde Yenile ikonu kart başlığıyla aynı satırın en sağındadır; masaüstü ve mobil konum aynıdır. Üstteki Yenile korunur, bütün düğmeler aynı isteği ve yükleniyor durumunu paylaşır; filtre, sayfa ve açık form korunur.
 
-Testler, ekran görüntüleri ve Hosting geri alma bilgileri: [liste yenileme raporu](list-refresh-report.txt).
 
 `v1.3.33` sürümünde üstteki Yenile düğmesi, ekrana yeniden giriş ve arka plandan dönüş yalnız açık ekranı kontrol eder; başka cihazın yazması listeleri kendiliğinden yenilemez. Son güncelleme saati İstanbul saatinde son başarılı kontrolü gösterir.
 
@@ -39,7 +38,6 @@ Testler, ekran görüntüleri ve Hosting geri alma bilgileri: [liste yenileme ra
 
 `v1.3.31` arka plan yenilemesinde ekran ve form çizimini korur.
 
-Kararlı v1.3.33 emülatör testleri ve yayın bilgileri: [manuel yenileme raporu](manual-refresh-report.txt), [yükleme ölçüm raporu](load-speed-step1-report.txt). Safari/PWA desteği nedeniyle iptal edilen squircle değişikliği bu sürümde yoktur.
 
 `v1.3.30` eski Hareketler ekranlarını İşlem Geçmişi’nde birleştirir, Son 90 gün filtresini ekler ve fişteki boş eski bakiyeyi 0,00 olarak gösterir.
 
