@@ -4,7 +4,7 @@ import * as firestore from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-f
 import {createDomain} from './domain.mjs?v=app-20261130-3';
 import {createStore} from './store.mjs?v=app-20261203-1';
 import {createPinSecurity} from './pin-security.mjs?v=app-20261119-1';
-import {createFreshness} from './freshness.mjs?v=app-20261123-3';
+import {createFreshness} from './freshness.mjs?v=app-20261203-2';
 const ALLOWED_EMAILS=new Set(['company@example.invalid','authorized-user@example.invalid']);
 const POPUP_REDIRECT_ERRORS=new Set(['auth/popup-blocked','auth/popup-closed-by-user','auth/cancelled-popup-request']);
 function prefersGoogleRedirect(){
@@ -49,7 +49,9 @@ export async function createFirebaseBridge({authRedirect,logAuth=()=>{}}={}){
     if(window.requestIdleCallback)window.requestIdleCallback(warm,{timeout:2000});else setTimeout(warm,250);
   };
   bridge.revision=()=>freshness.revision;
-  bridge.ensureFresh=({scopes=[],force=false}={})=>freshness.ensure({scopes:[...new Set(scopes.flatMap(scope=>scopeNames[scope]||[]))],force});
+  bridge.getActiveScopes=()=>[];
+  bridge.isScopeStale=scope=>freshness.isStale(scopeNames[scope]||[]);
+  bridge.ensureFresh=({scopes=bridge.getActiveScopes(),force=false}={})=>freshness.ensure({scopes:[...new Set(scopes.flatMap(scope=>scopeNames[scope]||[]))],force});
   let resetVerifiedUntil=0;
   security.reauthenticate=async()=>{
     const current=user(),provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
@@ -117,10 +119,11 @@ export async function createFirebaseBridge({authRedirect,logAuth=()=>{}}={}){
       const data=snapshot.exists()?snapshot.data():{};
       const revision=data.revision||0;
       if(revision<(freshness.revision??0))return;
+      if(revision>(freshness.revision??0))store.invalidate();
       freshness.observe({revision});
       bridge.onPatch?.({lastOperationAt:stamp(data.updatedAt)});
       if(loadedViews.size&&revision>freshness.revision){
-        void freshness.ensure().catch(error=>{if(epoch===generation)bridge.onError?.(error);});
+        void bridge.ensureFresh().catch(error=>{if(epoch===generation)bridge.onError?.(error);});
       }
     },error=>{if(epoch!==generation)return;stopLastOperation=null;bridge.onError?.(error);});
   }

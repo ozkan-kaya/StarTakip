@@ -25,7 +25,7 @@ export function createFreshness({readMeta,readScopes,loadedScopes,publish,invali
     }
     syncPending=(async()=>{
       let server=await latest(force);
-      const previous=revision,allNames=[...new Set([...loadedScopes(),...scopes])];
+      const previous=revision,allNames=[...new Set(scopes)];
       let names=previous===server.revision?allNames.filter(name=>!hydrated.has(name)):allNames;
       if(previous===server.revision&&server.revision>=observedRevision&&!names.length)return {changed:false,revision,meta};
       if(server.revision<observedRevision)names=allNames;
@@ -42,19 +42,21 @@ export function createFreshness({readMeta,readScopes,loadedScopes,publish,invali
       if(generation!==epoch)throw Error('CANCELLED: Oturum değişti.');
       if(server.revision<Math.max(revision??0,observedRevision))throw Error('Veriler güncelleniyor. Lütfen yeniden deneyin.');
       if(revision!==server.revision)invalidate();
+      if(revision!==server.revision)hydrated.clear();
       revision=server.revision;names.forEach(name=>hydrated.add(name));
       publish({...data,dataRevision:revision,lastOperationAt:server.updatedAt,updatedAt:new Date(now()).toISOString()},names);
       return {changed:previous!==null&&server.revision!==previous,revision,meta:server};
     })();
     try{return await syncPending;}finally{if(generation===epoch)syncPending=null;}
   }
-  return {ensure,read:latest,get revision(){return revision;},
+  return {ensure,read:latest,isStale:names=>observedRevision>(revision??0)||names.some(name=>!hydrated.has(name)),get revision(){return revision;},
     observe(value){
       observedRevision=Math.max(observedRevision,value.revision);
       if(observedRevision>(revision??0))checkedAt=-Infinity;
     },
     committed(value,names=[]){
       if(value<(revision??0))return false;
+      if(revision!==value)hydrated.clear();
       revision=value;meta=meta?{...meta,revision:value}:null;checkedAt=-Infinity;
       names.forEach(name=>hydrated.add(name));
       return true;
