@@ -2,7 +2,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-
 import {initializeAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,signOut,browserLocalPersistence,browserPopupRedirectResolver,connectAuthEmulator,onAuthStateChanged,reauthenticateWithPopup,getIdTokenResult} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js';
 import * as firestore from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js';
 import {createDomain} from './domain.mjs?v=app-20261130-3';
-import {createStore} from './store.mjs?v=app-20261130-2';
+import {createStore} from './store.mjs?v=app-20261203-1';
 import {createPinSecurity} from './pin-security.mjs?v=app-20261119-1';
 import {createFreshness} from './freshness.mjs?v=app-20261123-3';
 const ALLOWED_EMAILS=new Set(['company@example.invalid','authorized-user@example.invalid']);
@@ -43,6 +43,11 @@ export async function createFirebaseBridge({authRedirect,logAuth=()=>{}}={}){
     const data=Object.fromEntries(names.map(name=>[name,loadedViews.get(name)]));
     return {...data,updatedAt:new Date().toISOString(),dataRevision:freshness.revision};
   }
+  bridge.warmRaw=()=>{
+    const epoch=generation;
+    const warm=()=>{if(epoch!==generation||!auth.currentUser)return;try{user();void store.load().catch(error=>console.warn('Ham model ön yükleme:',error));}catch(error){console.warn('Ham model ön yükleme:',error);}};
+    if(window.requestIdleCallback)window.requestIdleCallback(warm,{timeout:2000});else setTimeout(warm,250);
+  };
   bridge.revision=()=>freshness.revision;
   bridge.ensureFresh=({scopes=[],force=false}={})=>freshness.ensure({scopes:[...new Set(scopes.flatMap(scope=>scopeNames[scope]||[]))],force});
   let resetVerifiedUntil=0;
@@ -56,7 +61,7 @@ export async function createFirebaseBridge({authRedirect,logAuth=()=>{}}={}){
   };
   const resetPin=security.reset;
   security.reset=async options=>{if(Date.now()>resetVerifiedUntil)throw new Error('Önce Google hesabınızla yeniden doğrulayın.');const result=await resetPin(options);resetVerifiedUntil=0;return result;};
-  function clear(){generation++;freshness.clear();stopLastOperation?.();stopLastOperation=null;loadedViews.clear();store.invalidate();}
+  function clear(){generation++;freshness.clear();stopLastOperation?.();stopLastOperation=null;loadedViews.clear();store.invalidate({cancel:true});}
   function user(){
     const current=auth.currentUser;
     if(!current)throw new Error('AUTH_REQUIRED: Google hesabınızla giriş yapın.');

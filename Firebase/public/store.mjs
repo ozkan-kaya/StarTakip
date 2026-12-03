@@ -5,7 +5,7 @@ export function revisionConflict(){const error=new Error('Veriler başka bir cih
 export function createStore(api,db,domain,security=null) {
   const {doc,collection,getDocFromServer,getDocsFromServer,runTransaction,serverTimestamp}=api;
   const metaRef=doc(db,'system/state');
-  let cached=null;
+  let cached=null,loadPending=null,loadEpoch=0,sessionEpoch=0;
   const stable=value=>Array.isArray(value)?value.map(stable):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,stable(value[key])])):value;
   const equal=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
   const rowKey=(table,row)=>row[domain.headers[table][0]];
@@ -67,7 +67,19 @@ export function createStore(api,db,domain,security=null) {
     return changes;
   }
   async function load(force=false){
+    const session=sessionEpoch;
+    if(loadPending){
+      try{return await loadPending;}catch(error){if(error.code!=='LOAD_INVALIDATED'||session!==sessionEpoch)throw error;}
+      return load(force);
+    }
     if(cached&&!force)return cached;
+    const epoch=loadEpoch;
+    const request=loadSnapshot(epoch);
+    loadPending=request;
+    try{return await request;}catch(error){if(error.code!=='LOAD_INVALIDATED'||session!==sessionEpoch)throw error;}finally{if(loadPending===request)loadPending=null;}
+    return load(force);
+  }
+  async function loadSnapshot(epoch){
     for(let attempt=0;attempt<4;attempt++){
       const before=await getDocFromServer(metaRef);
       const raw=domain.blank();
@@ -79,6 +91,7 @@ export function createStore(api,db,domain,security=null) {
       if(revision(before)!==revision(after))continue;
       if(!after.exists()&&Object.values(raw).some(rows=>rows.length))throw new Error('Veritabanı sürüm kaydı eksik.');
       if(after.exists()&&after.data().schemaVersion!==9)throw new Error('Veritabanı şeması güncellenmeli.');
+      if(epoch!==loadEpoch){const error=new Error('CANCELLED: Model geçersizleşti.');error.code='LOAD_INVALIDATED';throw error;}
       const cleaned=cleanRows(raw);cached={raw:cleaned,revision:revision(after)};return cached;
     }
     throw new Error('Kayıtlar başka bir cihazda değişiyor. Yeniden deneyin.');
@@ -102,7 +115,7 @@ export function createStore(api,db,domain,security=null) {
     return committedRevision;
   }
   return {
-    invalidate(){cached=null;},cleanRows,
+    invalidate({cancel=false}={}){loadEpoch++;if(cancel)sessionEpoch++;cached=null;},load,cleanRows,
     async execute(action,input){
       for(let attempt=0;attempt<4;attempt++){
         const lastSnapshot=cached;
