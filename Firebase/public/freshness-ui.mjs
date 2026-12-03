@@ -12,26 +12,37 @@ export function preserveForms(draw){
   if(active?.isConnected&&document.activeElement!==active)active.focus({preventScroll:true});
   window.scrollTo({left:x,top:y,behavior:'instant'});
 }
-export function installFreshnessUI({bridge,getState}){
-  let frame=0,pending=null;
-  function refreshInBackground(){
-    if(frame||pending||document.visibilityState==='hidden'||!getState()||!navigator.onLine)return;
-    frame=requestAnimationFrame(()=>{
-      frame=0;
-      if(!getState()||!navigator.onLine)return;
-      const request=bridge.ensureFresh().catch(()=>{});
-      pending=request;
-      void request.finally(()=>{if(pending===request)pending=null;});
-    });
+export function installFreshnessUI({bridge,getState,beginRefresh=()=>()=>{},notice=()=>{}}){
+  let frame=0,pending=null,pendingKey='',manualPending=null,manualFinish=null,epoch=0;
+  function check(){
+    if(!getState())return Promise.resolve();
+    const scopes=bridge.getActiveScopes(),key=JSON.stringify(scopes),generation=epoch;
+    if(pending){
+      if(key===pendingKey)return pending;
+      return pending.catch(()=>{}).then(()=>generation===epoch?check():undefined);
+    }
+    const request=bridge.ensureFresh({scopes,force:true});
+    pending=request;pendingKey=key;
+    void request.finally(()=>{if(pending===request){pending=null;pendingKey='';}}).catch(()=>{});
+    return request;
   }
-  document.addEventListener('click',event=>{
-    const button=event.target.closest('button,a');
-    if(!button||button.disabled||button.closest('.pin-dialog,#profileDialog'))return;
-    if(button.matches('header nav [data-tab],#brandHome,[data-page-target],[data-module-page],[data-detail-type],[data-edit-party],[data-edit-product],[data-product-tool],[data-party-payment],[data-statement],[data-detail-statement],[data-quick-line]')||
-      /\b(openUnifiedEntry|openTradeModal|openPaymentModal|openStockModal|openPartyModal|openProductModal|openNoteModal|editMaster|show)\s*\(/.test(button.getAttribute('onclick')||''))refreshInBackground();
-  },true);
-  window.addEventListener('focus',refreshInBackground);
-  document.addEventListener('visibilitychange',refreshInBackground);
-  window.addEventListener('online',refreshInBackground);
-  return {clear(){cancelAnimationFrame(frame);frame=0;pending=null;}};
+  function refresh(){
+    if(manualPending)return manualPending;
+    if(!getState())return Promise.resolve();
+    const generation=epoch;
+    cancelAnimationFrame(frame);frame=0;
+    manualFinish=beginRefresh();
+    const request=check().catch(()=>{if(generation===epoch)notice('Veriler yenilenemedi. İnternet bağlantınızı kontrol ediniz.',true);});
+    manualPending=request;
+    void request.finally(()=>{if(manualPending===request){manualFinish?.();manualFinish=null;manualPending=null;}});
+    return request;
+  }
+  function enter(){
+    if(frame||document.visibilityState==='hidden'||!getState()||!navigator.onLine||!bridge.getActiveScopes().length)return;
+    frame=requestAnimationFrame(()=>{frame=0;void check().catch(()=>{});});
+  }
+  window.addEventListener('focus',enter);
+  document.addEventListener('visibilitychange',enter);
+  window.addEventListener('online',enter);
+  return {refresh,enter,clear(){epoch++;cancelAnimationFrame(frame);frame=0;pending=null;pendingKey='';manualFinish?.();manualFinish=null;manualPending=null;}};
 }
