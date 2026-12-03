@@ -57,7 +57,7 @@ export function installSettingsUI({openSecurity,prepareSecurity,company,notice=(
     try{
       const result=await company.read();if(ticket!==loadTicket||!menu.open)return;
       const current=currentCompany(result.companyVersions);baseline={...current,...normalizeCompany(current)};revision=result.dataRevision;
-      if(!baseline.il&&!baseline.ilce&&baseline.adres===initialCompany.adres){baseline.il='Ankara';baseline.ilce='Çankaya';}
+      if(!baseline.il&&!baseline.ilce&&baseline.adres==='15. Ada No: 56, İSTOÇ, Mahmutbey Mah., Bağcılar / İstanbul'){baseline.il='İstanbul';baseline.ilce='Bağcılar';baseline.adres='15. Ada No: 56, İSTOÇ, Mahmutbey Mah.';}
       province.value=baseline.il;districts(baseline.ilce);
       for(const key of companyFields)form.elements.namedItem(key).value=baseline[key];
       error.hidden=true;dirty();menu.close();formDialog.showModal();

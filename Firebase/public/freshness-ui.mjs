@@ -12,53 +12,26 @@ export function preserveForms(draw){
   if(active?.isConnected&&document.activeElement!==active)active.focus({preventScroll:true});
   window.scrollTo({left:x,top:y,behavior:'instant'});
 }
-export function installFreshnessUI({bridge,getState,getScopes,needsTableData,notice}){
-  const bypass=new WeakSet();let ticket=0,resumePending=null;
-  async function check(scopes,{notify=true}={}){
-    if(!getState()||!navigator.onLine)return;
-    const result=await bridge.ensureFresh({scopes});
-    if(notify&&result.changed)notice('Veriler güncellendi.');return result;
-  }
-  function scopesFor(button){
-    const page=button.dataset.tab||button.dataset.pageTarget||button.dataset.modulePage;
-    if(page==='home')return [];
-    if(page==='parties'&&!button.dataset.moduleKey)return ['parties'];
-    if(page==='products'&&!button.dataset.moduleKey)return ['products'];
-    if(page==='notes')return ['notes'];
-    const action=button.getAttribute('onclick')||'';
-    if(/openNote/.test(action))return ['notes'];
-    if(/openPartyModal/.test(action))return ['parties'];
-    if(/openProductModal|openUnit/.test(action))return ['products'];
-    return ['ledger'];
-  }
-  function needsCheck(button){
-    if(button.matches('header nav [data-tab],#brandHome,[data-page-target],[data-module-page],[data-detail-type],[data-edit-party],[data-edit-product],[data-product-tool],[data-party-payment],[data-statement],[data-quick-line]'))return true;
-    return /\b(openUnifiedEntry|openTradeModal|openPaymentModal|openStockModal|openPartyModal|openProductModal|openNoteModal|editMaster|show)\s*\(/.test(button.getAttribute('onclick')||'');
-  }
-  function replacement(button){
-    if(button.isConnected)return button;if(button.id)return document.getElementById(button.id);
-    const attrs=[...button.attributes].filter(a=>a.name.startsWith('data-')&&a.name!=='data-freshness');
-    if(!attrs.length)return null;
-    return document.querySelector(button.tagName.toLowerCase()+attrs.map(a=>'['+a.name+'="'+CSS.escape(a.value)+'"]').join(''));
+export function installFreshnessUI({bridge,getState}){
+  let frame=0,pending=null;
+  function refreshInBackground(){
+    if(frame||pending||document.visibilityState==='hidden'||!getState()||!navigator.onLine)return;
+    frame=requestAnimationFrame(()=>{
+      frame=0;
+      if(!getState()||!navigator.onLine)return;
+      const request=bridge.ensureFresh().catch(()=>{});
+      pending=request;
+      void request.finally(()=>{if(pending===request)pending=null;});
+    });
   }
   document.addEventListener('click',event=>{
     const button=event.target.closest('button,a');
-    if(!button||button.disabled||bypass.has(button)||!getState()||button.closest('.pin-dialog,#profileDialog')||!needsCheck(button))return;
-    const intent=++ticket;
-    if(needsTableData(button))return;
-    event.preventDefault();event.stopImmediatePropagation();
-    let waitTimer;
-    const timeout=new Promise(resolve=>{waitTimer=setTimeout(resolve,5000);});
-    Promise.race([check(scopesFor(button)),timeout]).catch(()=>{}).finally(()=>{
-      clearTimeout(waitTimer);if(intent!==ticket)return;
-      const target=replacement(button);if(!target||target.disabled)return;
-      bypass.add(target);try{target.click();}finally{bypass.delete(target);}
-    });
+    if(!button||button.disabled||button.closest('.pin-dialog,#profileDialog'))return;
+    if(button.matches('header nav [data-tab],#brandHome,[data-page-target],[data-module-page],[data-detail-type],[data-edit-party],[data-edit-product],[data-product-tool],[data-party-payment],[data-statement],[data-detail-statement],[data-quick-line]')||
+      /\b(openUnifiedEntry|openTradeModal|openPaymentModal|openStockModal|openPartyModal|openProductModal|openNoteModal|editMaster|show)\s*\(/.test(button.getAttribute('onclick')||''))refreshInBackground();
   },true);
-  const resume=()=>{
-    if(document.visibilityState==='hidden'||!getState()||resumePending)return;
-    resumePending=check(getScopes()).catch(()=>{}).finally(()=>resumePending=null);
-  };
-  window.addEventListener('focus',resume);document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);
-  return {clear(){ticket++;}};
+  window.addEventListener('focus',refreshInBackground);
+  document.addEventListener('visibilitychange',refreshInBackground);
+  window.addEventListener('online',refreshInBackground);
+  return {clear(){cancelAnimationFrame(frame);frame=0;pending=null;}};
 }
