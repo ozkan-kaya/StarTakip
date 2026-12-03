@@ -1,6 +1,6 @@
 # StarTakip
 
-Cari, stok ve işlem takip uygulaması — **v1.3.30**.
+Cari, stok ve işlem takip uygulaması — **v1.3.33**.
 Firebase Authentication, Cloud Firestore ve Firebase Hosting kullanır.
 
 ## Dosyalar
@@ -28,6 +28,14 @@ Firebase Authentication, Cloud Firestore ve Firebase Hosting kullanır.
 - `.env` kullanmak tarayıcıya gönderilen ayarları gizlemez; veri erişimini Authentication ve sunucu kuralları korur.
 
 ## Sürüm kontrolü
+
+`v1.3.33` kararlı canlı sürümdür: üstteki Yenile düğmesi, ekrana yeniden giriş ve arka plandan dönüş yalnız açık ekranı kontrol eder; başka cihazın yazması listeleri kendiliğinden yenilemez. Son güncelleme saati İstanbul saatinde son başarılı kontrolü gösterir.
+
+`v1.3.32` ham modeli ilk ekran etkileşiminden sonra boşta önceden yükler, aynı anda yapılan yüklemeleri paylaşır ve başarılı kayıtta istisnai yenilemeyi modal kapanışından ayırır; sunucudaki revision doğrulaması korunur.
+
+`v1.3.31` arka plan yenilemesinde ekran ve form çizimini korur.
+
+Kararlı v1.3.33 emülatör testleri ve yayın bilgileri: [manuel yenileme raporu](manual-refresh-report.txt), [yükleme ölçüm raporu](load-speed-step1-report.txt). Safari/PWA desteği nedeniyle iptal edilen squircle değişikliği bu sürümde yoktur.
 
 `v1.3.30` eski Hareketler ekranlarını İşlem Geçmişi’nde birleştirir, Son 90 gün filtresini ekler ve fişteki boş eski bakiyeyi 0,00 olarak gösterir.
 
