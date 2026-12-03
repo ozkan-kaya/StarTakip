@@ -599,58 +599,26 @@ main>section>.section-heading{display:block;position:relative;min-height:108px;p
   }
 }
 
-/* ---------- ALT SATIRA KIRILMA (tek breakpoint) ----------
-   Nav sığmayınca: üstte brand + hesap, altta tam genişlikte 3 eşit buton.
-   Eğer geçiş sizde çok erken/geç olursa sadece 720px değerini değiştirin. */
-@media screen and (max-width: 720px) {
-  :root {
-    --header-height: 112px;
+/* The fixed header spans the viewport, so its compact mode follows viewport width. */
+@media screen and (max-width:720px){
+  header{
+    grid-template-columns:44px minmax(0,1fr) 44px;
+    grid-template-areas:"brand nav account";
+    gap:4px;
+    padding:8px;
+    padding-top:calc(8px + env(safe-area-inset-top,0px));
+    padding-left:max(8px,env(safe-area-inset-left,0px));
+    padding-right:max(8px,env(safe-area-inset-right,0px));
   }
-  header {
-    grid-template-columns: minmax(0, 1fr) 44px;
-    grid-template-areas:
-      "brand account"
-      "nav   nav";
-    gap: 8px 12px;
-    padding: 8px 12px;
-  }
-  header > div:first-child { grid-area: brand; }
-  header .header-account  { grid-area: account; }
-  header nav {
-    grid-area: nav;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: 100%;
-    justify-self: stretch;
-  }
-  header nav button {
-    padding: 0 6px;
-    gap: 5px;
-  }
-}
-
-@media screen and (max-width: 480px) {
-  header nav button {
-    font-size: 11.5px;
-    padding-inline: 3px;
-  }
-  header h1 {
-    font-size: 19px;
-  }
-}
-
-@media screen and (max-width: 360px) {
-  header nav button {
-    flex-direction: column;
-    gap: 1px;
-    font-size: 10.5px;
-    line-height: 1.15;
-    padding-inline: 2px;
-  }
-  header nav button svg {
-    width: 13px;
-    height: 13px;
-  }
+  header>div:first-child{grid-area:brand}
+  header .brand{position:relative;width:44px;min-width:44px;height:44px;justify-content:center;gap:0;padding:0}
+  header .brand>span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  header nav{grid-area:nav;display:flex;flex-wrap:nowrap;width:100%;min-width:0;height:46px;gap:0;padding:0;justify-self:stretch}
+  header nav button{flex:1 1 auto;flex-direction:row;min-width:0;min-height:44px;padding:0 2px;gap:3px;white-space:nowrap;font-size:12px;line-height:1.2}
+  header nav button svg{display:block;flex:none;width:14px;height:14px}
+  header .header-account{grid-area:account;width:44px;height:44px;padding:0}
+  header #account.profile-trigger{width:44px;height:44px;min-width:44px;min-height:44px}
+  header #account.profile-trigger>img,header #account.profile-trigger>.avatar-fallback{inset:3px;width:38px;height:38px}
 }
 
 /* New-entry shortcuts follow the rounded list cards. */
@@ -895,10 +863,10 @@ body:has(#authScreen:not([hidden]))>header{display:none}
 .sync-times{display:flex;flex-direction:column;gap:3px;min-width:0}
 
 header .header-account{width:auto;gap:4px}
-header #account.profile-trigger{width:38px;height:38px}
+@media screen and (min-width:721px){header #account.profile-trigger{width:38px;height:38px}}
 @keyframes refresh-turn{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @media screen and (min-width:721px){header{grid-template-columns:auto minmax(0,1fr) auto}}
-@media screen and (max-width:720px){header{grid-template-columns:minmax(0,1fr) auto}}
+
 
 .list-refresh-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-bottom:19px}
 .list-refresh-heading>h3{min-width:0;margin:0}
