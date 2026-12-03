@@ -1,6 +1,6 @@
 # StarTakip
 
-Cari, stok ve işlem takip uygulaması — **v1.3.36**.
+Cari, stok ve işlem takip uygulaması — **v1.3.37**.
 Firebase Authentication, Cloud Firestore ve Firebase Hosting kullanır.
 
 ## Dosyalar
@@ -28,6 +28,8 @@ Firebase Authentication, Cloud Firestore ve Firebase Hosting kullanır.
 - `.env` kullanmak tarayıcıya gönderilen ayarları gizlemez; veri erişimini Authentication ve sunucu kuralları korur.
 
 ## Sürüm kontrolü
+
+`v1.3.37` yenileme okunu 400 ms tur süresiyle iki kat hızlı döndürür; en az bir tam tur ve eşzamanlı yenileme paylaşımı korunur.
 
 `v1.3.36` yenileme okunu en az bir tam tur döndürür; veri kontrolü daha uzun sürerse dönme devam eder ve aynı sırada tekrar basışlar mevcut yenilemeyi paylaşır.
 
