@@ -49,7 +49,7 @@ export function createFreshness({readMeta,readScopes,loadedScopes,publish,invali
     })();
     try{return await syncPending;}finally{if(generation===epoch)syncPending=null;}
   }
-  return {ensure,read:latest,isStale:names=>observedRevision>(revision??0)||names.some(name=>!hydrated.has(name)),get revision(){return revision;},
+  return {ensure,read:latest,get revision(){return revision;},
     observe(value){
       observedRevision=Math.max(observedRevision,value.revision);
       if(observedRevision>(revision??0))checkedAt=-Infinity;

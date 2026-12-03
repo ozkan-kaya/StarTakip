@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_top"><title>Star Takip</title><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="modulepreload" href="/adapter.mjs?v=app-20261203-1"><link rel="icon" href="/favicon.ico?v=star-transparent-2" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=star-transparent-2"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=star-transparent-2"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#173c35"><meta name="apple-mobile-web-app-title" content="Star Takip">
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_top"><title>Star Takip</title><link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="modulepreload" href="/adapter.mjs?v=app-20261203-3"><link rel="icon" href="/favicon.ico?v=star-transparent-2" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=star-transparent-2"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=star-transparent-2"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#173c35"><meta name="apple-mobile-web-app-title" content="Star Takip">
 <style>
 :root{--ink:#173c35;--text:#243e36;--muted:#6b7c74;--paper:#f5f7f3;--line:#e2e8e1;--accent:#d4e7ad;--border-hover:#d4e7ad66;--red:#ab4e42;--shadow:0 2px 4px #173c3502,0 8px 28px #173c3504;
   /* Design tokens — stage 1: definitions only; existing rules stay unchanged. */
@@ -1025,7 +1025,7 @@ document.addEventListener('click',event=>{
 },true);
 </script>
 <script src="/entry-search.js?v=app-20261130-1"></script><script type="module">
-import {createFirebaseBridge} from '/adapter.mjs?v=app-20261203-1';
+import {createFirebaseBridge} from '/adapter.mjs?v=app-20261203-3';
 import {istanbulTime,validateTransactionTime,operationOrder} from '/transaction-time.mjs?v=app-20261124-1';
 import {installPinUI} from '/pin-ui.mjs?v=app-20261124-5';
 import * as companyModel from '/company.mjs?v=app-20261119-1';
@@ -1308,7 +1308,7 @@ function applyFirebasePatch(patch){
   return true;
 }
 async function ensureDataScope(scope){
-  if(loadedDataScopes.has(scope)){if(window.starFirebase.isScopeStale(scope))void window.starFirebase.ensureFresh({scopes:[scope]}).catch(error=>window.starFirebase.onError?.(error));return;}
+  if(loadedDataScopes.has(scope))return;
   if(pendingDataScopes.has(scope))return pendingDataScopes.get(scope);
   const epoch=dataEpoch;
   const request=call('getModuleState',{scope}).then(result=>{if(epoch!==dataEpoch||!state)return;if(applyFirebasePatch(result))markDataLoaded(scope);}).finally(()=>{if(epoch===dataEpoch)pendingDataScopes.delete(scope);});
@@ -1316,7 +1316,7 @@ async function ensureDataScope(scope){
 }
 function deferViewData(scopes,retry,{table,dialog}={}){
   const intent=++dataIntent,epoch=dataEpoch;
-  if(scopes.every(scope=>loadedDataScopes.has(scope))){scopes.forEach(scope=>{void ensureDataScope(scope);});return false;}
+  if(scopes.every(scope=>loadedDataScopes.has(scope)))return false;
   let finish=()=>{};
   try{if(table)finish=beginTableLoading(table);else if(dialog)finish=beginForegroundLoading(dialog);}catch(error){loadingFailure(error);}
   Promise.all(scopes.map(ensureDataScope)).then(()=>{
@@ -1554,7 +1554,7 @@ const entryModalConfig={
   stock:{title:'Stok işlemleri',section:'İşlemler',focus:'stockAction'}
 };
 function deferDialogData(id,scopes,retry){
-  if(scopes.every(scope=>loadedDataScopes.has(scope))){scopes.forEach(scope=>{void ensureDataScope(scope);});return false;}
+  if(scopes.every(scope=>loadedDataScopes.has(scope)))return false;
   const dialog=$(id);showDialogAtTop(dialog);
   return deferViewData(scopes,()=>{if(dialog.open)retry();},{dialog});
 }
