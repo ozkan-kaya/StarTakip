@@ -1,0 +1,33 @@
+Step 1 — v1.3.32 (2026-12-03)
+Base: live v1.3.31, Hosting b3de32927474726f.
+Only four Hosting files changed: index.html, adapter.mjs, store.mjs, freshness.mjs.
+Commits separately cover warm load sharing, deferred inactive scopes, nonblocking exceptional refresh, and measurement/release.
+
+Emulator-only browser tests: localhost ?emulator=1, demo-star-pin; production data endpoints blocked.
+Artificial latency: 150 ms before each server getDoc/getDocs and each transaction.get.
+Save press to actual party modal close (performance.mark, test harness only):
+Before, no warm: 1018 ms; 13 raw collections on save.
+After, no warm: 1014 ms; 13 raw collections on save.
+After, warm: 694 ms; 0 raw collections on save (32% reduction vs before).
+Notes scope load: before 465 ms; after cold 465 ms; after warm 467 ms.
+These are single-run emulator timings, not iPhone or real network measurements.
+
+Passed: warm/load/save overlap (one 13-collection load); revision invalidation retries; identity cancellation rejects prior load; new session load succeeds.
+Passed: device B updates visible products immediately; inactive notes update on menu entry; draft and focused field preserved.
+Passed: successful write modal closes while exceptional refresh promise remains unresolved; failed write retains modal and draft.
+Passed: products, party opening, multiline TRY/USD sales, payment, note, void, concurrent writes; final stock 96/97 and TRY balance 120.
+Passed: 22 PIN security checks with changed store, including enabled/disabled PIN.
+Browser checks: no app exceptions, console errors or 404s in successful test run.
+Temporary marks and latency wrappers are absent from release source.
+
+Unchanged: Firestore rules, domain calculations, transaction callback/write data/read order/system-state guard, PIN logic, login flow, config, manifest, firebase.json; no persistent cache or delta sync.
+Inactive scopes may display previous data until background refresh completes. This display delay does not affect server-verified raw-model writes.
+iPhone WebKit and real-network behavior not verified.
+Config/project checked before deployment: authDomain startakip9.web.app; project startakip9.
+Deploy command: firebase deploy --only hosting --project startakip9
+Rollback target: Hosting version b3de32927474726f (v1.3.31), via Firebase Console Hosting release history Roll back.
+
+Deployed Hosting version: 92c53a35198aba4f
+Release: projects/startakip9/sites/startakip9/channels/live/releases/1796283293512000
+Release time (Europe/Istanbul): 2026-12-03T10:34:53.512000+03:00
+Post-deploy: config.json HTTP 200, __/auth/handler HTTP 200; live HTML exactly matches release and displays v1.3.32.
