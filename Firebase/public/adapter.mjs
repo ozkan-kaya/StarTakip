@@ -138,8 +138,7 @@ export async function createFirebaseBridge({authRedirect,logAuth=()=>{}}={}){
       const data=Object.fromEntries(names.map(name=>[name,result.view[name]]));
       publish({...data,updatedAt:new Date().toISOString(),dataRevision:result.revision},names);
     }else if(names.some(name=>!loadedViews.has(name))){
-      try{await bridge.ensureFresh({scopes});}
-      catch(error){return {result:result.result,refreshError:String(error.message||error)};}
+      void bridge.ensureFresh({scopes}).catch(error=>{if(epoch===generation)bridge.onError?.(error);});
     }
     return {result:result.result,patch:viewPatch()};
   }
