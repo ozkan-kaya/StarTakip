@@ -50,7 +50,12 @@ export async function createFirebaseBridge({authRedirect,logAuth=()=>{}}={}){
   };
   bridge.revision=()=>freshness.revision;
   bridge.getActiveScopes=()=>[];
-  bridge.ensureFresh=({scopes=bridge.getActiveScopes(),force=false}={})=>freshness.ensure({scopes:[...new Set(scopes.flatMap(scope=>scopeNames[scope]||[]))],force});
+  bridge.ensureFresh=async({scopes=bridge.getActiveScopes(),force=false}={})=>{
+    const epoch=generation;
+    const result=await freshness.ensure({scopes:[...new Set(scopes.flatMap(scope=>scopeNames[scope]||[]))],force});
+    if(epoch===generation)bridge.onChecked?.(new Date().toISOString());
+    return result;
+  };
   let resetVerifiedUntil=0;
   security.reauthenticate=async()=>{
     const current=user(),provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
