@@ -32,7 +32,10 @@ export function installFreshnessUI({bridge,getState,beginRefresh=()=>()=>{},noti
     const generation=epoch;
     cancelAnimationFrame(frame);frame=0;
     manualFinish=beginRefresh();
-    const request=check().catch(()=>{if(generation===epoch)notice('Veriler yenilenemedi. İnternet bağlantınızı kontrol ediniz.',true);});
+    // Start the minimum 800 ms turn after the busy arrow has had a paint frame.
+    const firstTurn=new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(resolve,800))));
+    const checked=check().catch(()=>{if(generation===epoch)notice('Veriler yenilenemedi. İnternet bağlantınızı kontrol ediniz.',true);});
+    const request=Promise.all([checked,firstTurn]).then(([result])=>result);
     manualPending=request;
     void request.finally(()=>{if(manualPending===request){manualFinish?.();manualFinish=null;manualPending=null;}});
     return request;
