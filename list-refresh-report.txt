@@ -1,0 +1,34 @@
+List heading refresh controls — v1.3.34
+Only public/index.html differs from live v1.3.33; one separate commit; no unrelated changes.
+Final design follows the user's revised request: one refresh icon at the far right of each list card heading, on the same row as e.g. Ürünler, in desktop and mobile layouts.
+Earlier action-column/mobile-toolbar placement was never deployed and is removed completely.
+13 list renderers: partyList, productList, generalList, noteList, priceHistoryList, historyList, paymentList, documentList, partyMovementList, stockHistoryList, reportProducts, reportMethods, reportParties.
+Existing card titles retained; cards without a title receive an appropriate list heading. Hidden legacy/report menus remain hidden. Embedded record detail, summary, receipt and PDF tables excluded.
+Baseline inventory: action columns exist in party, product, general, note and legacy history/payment/document/party-movement lists; price history, old stock history and reports have no action columns. Final heading placement works equally for both types.
+390px baseline stock action column at x425-519, outside viewport; final heading button is outside the horizontal scroller, always reachable at card top. No sticky overlay or body row-height changes.
+Icon uses existing ↻, aria-label and title Yenile; 44x44 target. Top refresh retained.
+All controls use the existing starFreshnessUI.refresh via one delegated handler; root busy state, generated aria-busy/aria-disabled and existing request sharing handle all buttons and regenerated controls.
+No additional startup requests, observers, dependencies or data fetching paths.
+
+Emulator ?emulator=1, demo-star-list, production data endpoints blocked:
+PASS 13 templates: exactly one heading control each, none in table header/old toolbar.
+PASS 390px visible 44x44 controls centered on title row on five reachable list screens (Cari, Stok, İşlem Geçmişi, Notlar, Fiyat Geçmişi).
+PASS desktop same card-heading alignment (screenshots inspected).
+PASS double click: one revision request, no collection reads when revision unchanged.
+PASS button removed/recreated during refresh retains busy animation and semantics; all controls reset on success/failure.
+PASS page 2, row order, filters/search and focused refresh button preserved.
+PASS other-device data appears on refresh; open form/draft/focus and page retained.
+PASS empty/filtered lists retain heading button, filters retained; row edit action works.
+PASS original default table/pagination source matches base, print markup contains no new controls.
+PASS no application console errors, exceptions or 404s.
+Screenshots: outputs/list-refresh-v1.3.34, final desktop/mobile and price-history heading examples.
+iPhone WebKit not verified; user will test on device.
+
+Unchanged: PIN, login, data layer, rules, write path, freshness logic, receipt/PDF sources, config, manifest, firebase.json. New UI controls hidden in print only.
+Predeploy authDomain startakip9.web.app and .firebaserc startakip9 verified.
+Deploy only Hosting to startakip9.
+Rollback target: a7f91ac351a022b6 (v1.3.33), Hosting release history -> Roll back.
+
+Deployed Hosting version: f8af410e884bfb2e
+Release time (Europe/Istanbul): 2026-12-03T11:02:01.574000+03:00
+Postdeploy: config.json and __/auth/handler HTTP 200; live v1.3.34 HTML exactly matches final package.
